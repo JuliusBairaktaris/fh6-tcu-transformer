@@ -1,0 +1,229 @@
+{
+  "telemetry": {
+    "host": "127.0.0.1",
+    "port": 5555,
+    "context_ticks": 64
+  },
+  "clutch_mode": "manual_with_clutch",
+  "_clutch_mode_options": [
+    "manual_with_clutch",
+    "manual_no_clutch"
+  ],
+  "model": {
+    "type": "transformer",
+    "_type_options": [
+      "transformer",
+      "tcn"
+    ],
+    "dim": 64,
+    "num_layers": 2,
+    "num_heads": 4,
+    "ffn_dim": 128,
+    "ordinal_vocab_initial": 256,
+    "ordinal_embed_dim": 16
+  },
+  "training": {
+    "batch_size": 64,
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "global_buffer_size": 100000,
+    "per_car_buffer_size": 20000,
+    "checkpoint_interval_s": 60,
+    "ewc_lambda": 0.5,
+    "lora_eligibility_minutes": 5,
+    "lora_rank": 4,
+    "quality_weight_floor": 0.2,
+    "quality_weight_ceiling": 1.0,
+    "use_user_labels": false,
+    "ewc": {
+      "enabled": true,
+      "lambda": 100.0,
+      "fisher_samples": 2048,
+      "exempt_film_rows": true,
+      "exempt_ordinal_embeddings": true,
+      "anchor_path": "checkpoints/global/ewc_anchor.pt",
+      "fisher_path": "checkpoints/global/ewc_fisher.pt"
+    }
+  },
+  "heuristic": {
+    "mode": "race",
+    "anti_stall_rpm": 1100.0,
+    "anti_stall_max_throttle": 0.1,
+    "anti_stall_max_speed_kmh": 20.0,
+    "min_speed_kmh": 12.0,
+    "downshift_target_rpm_min_pct": 0.4,
+    "safe_upshift_margin": 1.3,
+    "brake_min_speed_kmh": 50.0,
+    "comfort_cruise_up_pct": 0.3,
+    "comfort_cruise_pedal_max": 0.55,
+    "comfort_cruise_min_gear": 3,
+    "comfort_high_gear_kickdown_rpm_pct": 0.45,
+    "comfort_high_gear_kickdown_pedal": 0.35,
+    "upshift_bypass_at_rev_limit_pct": 0.88,
+    "downshift_bypass_at_low_rpm_pct": 0.55,
+    "anti_flipflop_ms": 1500,
+    "down_imminent_upshift_pct": 0.78,
+    "shift_cooldown_ms": 150,
+    "kickdown_cooldown_ms": 250,
+    "post_shift_grace_ms": 350,
+    "post_brake_grace_ms": 500,
+    "low_gear_yoyo_lock_ms": 800,
+    "pedal_smooth_samples": 6,
+    "over_rev_limit_pct": 1.02
+  },
+  "shift_quality": {
+    "w_landing": 0.4,
+    "w_overrev": 0.3,
+    "w_smooth": 0.15,
+    "w_recover": 0.15,
+    "peak_dT_dt_harsh": 200.0,
+    "landing_sigma_frac": 0.12,
+    "recover_seconds_max": 2.0
+  },
+  "inference": {
+    "observe_seconds_on_new_car": 60,
+    "max_entropy_fraction_for_active": 0.5,
+    "shift_cooldown_ms": 0,
+    "min_shift_confidence": 0.85,
+    "exclude_reverse": true,
+    "mask_is_shifting_from_policy_loss": true
+  },
+  "tui": {
+    "refresh_hz": 10
+  },
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "open_browser": true,
+    "emergency_hotkey": "ctrl+shift+f12",
+    "device_train": "cuda:0",
+    "device_infer": "cuda:0",
+    "_device_options": [
+      "cuda:0",
+      "cpu"
+    ]
+  },
+  "rl": {
+    "enabled": true,
+    "_default_mode_options": [
+      "observing",
+      "proposing",
+      "driving"
+    ],
+    "default_mode_after_observe": "proposing",
+    "discount": 0.0,
+    "value_calibration": {
+      "enabled": true,
+      "steps": 500,
+      "kl_temperature": 1.0,
+      "lr": 0.0005
+    },
+    "exploration": {
+      "epsilon_proposing_start": 0.3,
+      "epsilon_proposing_floor": 0.05,
+      "epsilon_proposing_decay_events": 1000,
+      "epsilon_driving_start": 0.05,
+      "epsilon_driving_floor": 0.02,
+      "epsilon_driving_decay_events": 2000,
+      "bias_toward_hold_when_greedy_hold": 0.7
+    },
+    "target_update": {
+      "_mode_options": [
+        "polyak",
+        "hard"
+      ],
+      "mode": "polyak",
+      "tau": 0.005,
+      "interval_events": 50
+    },
+    "training": {
+      "double_dqn": true,
+      "backbone_lr": 0.0001,
+      "film_lr_multiplier": 5.0,
+      "q_head_lr": 0.0001,
+      "batch_size": 64,
+      "updates_per_event": 4,
+      "grad_clip_norm": 1.0,
+      "weight_decay": 1e-05,
+      "dropout_rl": 0.05
+    },
+    "bc_anchor": {
+      "enabled": true,
+      "lambda_initial": 1.0,
+      "lambda_floor": 0.1,
+      "decay_events": 1000,
+      "kl_temperature": 1.0
+    },
+    "ewc": {
+      "enabled": true,
+      "lambda": 1000.0,
+      "fisher_samples": 2048,
+      "exempt_film_rows": true,
+      "exempt_ordinal_embeddings": true,
+      "anchor_path": "checkpoints/global/ewc_anchor.pt",
+      "fisher_path": "checkpoints/global/ewc_fisher.pt"
+    },
+    "replay": {
+      "capacity": 4096,
+      "alpha": 0.6,
+      "beta_start": 0.4,
+      "beta_end": 1.0,
+      "beta_anneal_events": 2000,
+      "persistence_path": "data/replay/shifts.parquet",
+      "persistence_interval_s": 600
+    },
+    "reward": {
+      "throttle_gate_min": 0.7,
+      "throttle_gate_max_below_min_fraction": 0.3,
+      "tick_hitch_ms": 35,
+      "window_pre_ticks": 5,
+      "window_post_ticks": 60,
+      "post_shift_settle_ticks": 32,
+      "pseudo_event_redline_pct": 0.88,
+      "pseudo_event_min_dt_ticks": 32,
+      "weights": {
+        "base": 0.5,
+        "speed_dip_coef": -10.0,
+        "speed_dip_cap": 0.1,
+        "recovery_coef": -1.0,
+        "recovery_target_pct": 0.95,
+        "recovery_cap_ticks": 32,
+        "over_rev_coef": -50.0,
+        "over_rev_overshoot_pct": 1.02,
+        "over_rev_bounce_coef": -10.0,
+        "over_rev_bounce_pct": 0.97,
+        "over_rev_bounce_grace_ticks": 8,
+        "over_rev_threshold_pct": 0.98,
+        "under_rev_up_coef": -5.0,
+        "under_rev_target_peakpower_pct": 0.65,
+        "under_rev_target_maxrpm_fallback_pct": 0.55,
+        "driveline_shock_coef": -1.0,
+        "driveline_shock_threshold": 800.0,
+        "driveline_shock_accel_threshold": 30.0,
+        "shift_lag_coef": -2.0,
+        "shift_lag_min_dt_s": 1.0,
+        "downshift_landing_coef": 3.0,
+        "downshift_landing_band_low_pct": 0.65,
+        "downshift_landing_band_high_pct": 1.1,
+        "downshift_landing_brake_gate_threshold": 0.2,
+        "downshift_landing_brake_gate_dampened_weight": 0.3,
+        "downshift_landing_kickdown_throttle_gate": 0.7,
+        "downshift_acceleration_gain_coef": 4.0,
+        "downshift_acceleration_gain_pre_ticks": 16,
+        "downshift_acceleration_gain_post_ticks": 16,
+        "downshift_acceleration_gain_cap_ms2": 5.0,
+        "upshift_rpm_proximity_coef": 2.0,
+        "upshift_rpm_proximity_floor_pct": 0.65,
+        "gear_match_bonus_coef": 1.0,
+        "wrong_gear_hold_coef": -1.0,
+        "wrong_gear_hold_min_ticks": 30,
+        "wrong_gear_hold_throttle_gate": 0.30,
+        "missed_upshift_coef": -3.0,
+        "missed_upshift_throttle_min": 0.85,
+        "missed_upshift_rpm_pct": 0.92,
+        "missed_upshift_speed_delta_min": 0.5,
+        "missed_upshift_window_ticks": 32
+      }
+    }
+  }
+}

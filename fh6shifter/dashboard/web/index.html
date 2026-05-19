@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1280" />
+  <title>FH6 Shifter Dashboard</title>
+  <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/uplot.min.css" />
+  <script src="/static/uplot.iife.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">FH6</span>
+      <span class="brand-label">shifter</span>
+    </div>
+
+    <div class="pills" id="processPills">
+      <div class="pill" data-name="telemetry">
+        <span class="pill-dot"></span>
+        <span class="pill-name">Telemetry</span>
+        <span class="pill-state">—</span>
+      </div>
+      <div class="pill" data-name="training">
+        <span class="pill-dot"></span>
+        <span class="pill-name">Training</span>
+        <span class="pill-state">—</span>
+      </div>
+      <div class="pill" data-name="inference">
+        <span class="pill-dot"></span>
+        <span class="pill-name">Inference</span>
+        <span class="pill-state">—</span>
+      </div>
+    </div>
+
+    <div class="mode-indicator" id="modeIndicator">
+      <span class="mode-label">Mode</span>
+      <span class="mode-state" id="modeState">—</span>
+      <button class="btn small rl-engage" id="rlEngageBtn" hidden
+              title="Switch RL to DRIVING (model presses keys)">Engage</button>
+      <button class="btn small rl-disengage" id="rlDisengageBtn" hidden
+              title="Switch RL to PROPOSING (no keypresses)">Disengage</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn rl-toggle" id="rlToggleBtn"
+              title="Enable / disable online RL (toggles rl.enabled and restarts training)">RL: —</button>
+      <button class="btn" id="calibrateRevBtn"
+              title="Press clutch+accel for 3 s. Engine pulls to the ECU rev limiter; the value is recorded as the verified rev limit for this car.">Calibrate rev</button>
+      <button class="btn" id="startAllBtn">Start all</button>
+      <button class="btn" id="stopAllBtn">Stop all</button>
+      <button class="btn settings-btn" id="settingsBtn">Settings</button>
+      <button class="btn estop" id="emergencyBtn" title="Ctrl+Shift+F12">EMERGENCY STOP</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Current car -->
+    <section class="card" id="cardCurrentCar">
+      <header class="card-h">
+        <h2>Current car</h2>
+        <span class="muted" id="currentCarOrdinal"></span>
+      </header>
+      <div class="kv" id="currentCarKv">
+        <div><dt>Name</dt><dd id="ccName">—</dd></div>
+        <div><dt>Class / PI</dt><dd id="ccClass">—</dd></div>
+        <div><dt>Drivetrain</dt><dd id="ccDrivetrain">—</dd></div>
+        <div><dt>Cylinders</dt><dd id="ccCyl">—</dd></div>
+        <div><dt>Redline</dt><dd id="ccRedline">—</dd></div>
+        <div><dt>Idle RPM</dt><dd id="ccIdle">—</dd></div>
+        <div><dt>Peak power RPM</dt><dd id="ccPeakPower">—</dd></div>
+        <div><dt>Minutes on car</dt><dd id="ccMinutes">—</dd></div>
+        <div><dt>LoRA head</dt><dd id="ccLora">—</dd></div>
+        <div><dt>Mode</dt><dd id="ccMode">—</dd></div>
+      </div>
+    </section>
+
+    <!-- Live telemetry -->
+    <section class="card card-wide" id="cardLive">
+      <header class="card-h">
+        <h2>Live telemetry</h2>
+        <span class="muted" id="liveRate"></span>
+      </header>
+      <div class="live-grid">
+        <div class="rpm-wrap">
+          <svg id="rpmGauge" viewBox="0 0 220 130" class="rpm-gauge"></svg>
+          <div class="rpm-readout"><span id="rpmText">0</span><span class="muted">/<span id="rpmMax">0</span></span></div>
+        </div>
+        <div class="live-bars">
+          <div class="bar-row"><label>Throttle</label><div class="bar"><div class="bar-fill" id="barAccel"></div></div><span id="accelText">0</span></div>
+          <div class="bar-row"><label>Brake</label><div class="bar"><div class="bar-fill brake" id="barBrake"></div></div><span id="brakeText">0</span></div>
+          <div class="bar-row"><label>Clutch</label><div class="bar"><div class="bar-fill clutch" id="barClutch"></div></div><span id="clutchText">0</span></div>
+          <div class="live-row">
+            <div><span class="muted">Gear</span> <strong id="gearText">—</strong></div>
+            <div><span class="muted">Speed</span> <strong id="speedText">—</strong> km/h</div>
+            <div><span class="muted">In race</span> <strong id="inRace">—</strong></div>
+          </div>
+          <div class="live-row">
+            <div>
+              <span class="muted">Rev limit</span>
+              <strong id="revLimitText">—</strong>
+              <span class="muted" id="revLimitVerified"></span>
+            </div>
+          </div>
+          <div class="live-row">
+            <div>
+              <span class="muted">Optimal gear</span>
+              <strong id="optimalGearText">—</strong>
+              <span class="muted" id="gearDeltaText"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Training -->
+    <section class="card card-wide" id="cardTraining">
+      <header class="card-h">
+        <h2>Training metrics</h2>
+        <span class="muted" id="trainingMeta"></span>
+      </header>
+      <div id="lossChart" class="chart"></div>
+      <div class="kv mini">
+        <div><dt>Loss</dt><dd id="metLoss">—</dd></div>
+        <div><dt>Acc</dt><dd id="metAcc">—</dd></div>
+        <div><dt>α heuristic</dt><dd id="metAlpha">—</dd></div>
+        <div><dt>Buffer</dt><dd id="metBuffer">—</dd></div>
+        <div><dt>Steps</dt><dd id="metSteps">—</dd></div>
+        <div><dt>User shifts</dt><dd id="metShifts">—</dd></div>
+        <div><dt>heuristic UP proposed</dt><dd id="metV7UpProp">—</dd></div>
+        <div><dt>heuristic UP gated</dt><dd id="metV7UpGated">—</dd></div>
+        <div><dt>User labels</dt><dd id="metUserLabels">—</dd></div>
+        <!-- EWC state: anchor + fisher load status; loss_ewc is the
+             per-step penalty term, zero until both pieces are ready. -->
+        <div><dt>EWC anchor</dt><dd id="metEwcAnchor">—</dd></div>
+        <div><dt>EWC fisher</dt><dd id="metEwcFisher">—</dd></div>
+        <div><dt>Loss CE / EWC</dt><dd id="metLossCeEwc">—</dd></div>
+      </div>
+    </section>
+
+    <!-- Torque curve -->
+    <section class="card" id="cardTorque">
+      <header class="card-h">
+        <h2>Per-car torque curve</h2>
+        <select id="torqueCarSel" class="select"></select>
+      </header>
+      <div id="torqueChart" class="chart"></div>
+      <div class="kv mini">
+        <div><dt>Samples</dt><dd id="tcSamples">—</dd></div>
+        <div><dt>Peak power RPM</dt><dd id="tcPeak">—</dd></div>
+      </div>
+    </section>
+
+    <!-- Model vs heuristic -->
+    <section class="card" id="cardModelV7">
+      <header class="card-h">
+        <h2>Model upshift RPM vs heuristic</h2>
+        <span class="muted">target rpm_norm</span>
+      </header>
+      <table class="data-table" id="modelV7Table">
+        <thead><tr><th>Car</th><th>p25</th><th>p50</th><th>p75</th><th>n</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- α decay -->
+    <section class="card" id="cardAlpha">
+      <header class="card-h">
+        <h2>α<sub>heuristic</sub> decay</h2>
+        <span class="muted" id="alphaPos"></span>
+      </header>
+      <div id="alphaChart" class="chart small"></div>
+    </section>
+
+    <!-- Embeddings -->
+    <section class="card" id="cardEmbed">
+      <header class="card-h">
+        <h2>FiLM deltas &amp; nearest neighbors</h2>
+        <span class="muted" id="embedStatus"></span>
+      </header>
+      <div class="two-col">
+        <div>
+          <h3>Deltas from mean</h3>
+          <ol class="ranked" id="embedDeltas"></ol>
+        </div>
+        <div>
+          <h3>Nearest neighbors</h3>
+          <ol class="ranked" id="embedNeighbors"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cars -->
+    <section class="card card-wide" id="cardCars">
+      <header class="card-h">
+        <h2>Known cars</h2>
+        <button class="btn small" id="refreshCarsBtn">Refresh</button>
+      </header>
+      <table class="data-table" id="carsTable">
+        <thead><tr><th>Ordinal</th><th>Name</th><th>Gears</th><th>Minutes</th><th>Max RPM</th><th>Peak power</th><th>LoRA</th><th>Last seen</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- RL section -->
+    <section class="card card-wide" id="cardRL" hidden>
+      <header class="card-h">
+        <h2>RL (online)</h2>
+        <span class="muted" id="rlMeta">—</span>
+      </header>
+
+      <!-- KPI strip: at-a-glance numbers across the top of the card -->
+      <div class="rl-kpis">
+        <div class="kpi"><span class="kpi-label">Events</span><span class="kpi-value" id="rlEvents">—</span></div>
+        <div class="kpi"><span class="kpi-label">Steps</span><span class="kpi-value" id="rlSteps">—</span></div>
+        <div class="kpi"><span class="kpi-label">Buffer</span><span class="kpi-value" id="rlBuffer">—</span></div>
+        <div class="kpi"><span class="kpi-label">Mean reward</span><span class="kpi-value" id="rlRewardMean">—</span></div>
+        <div class="kpi"><span class="kpi-label">λ BC</span><span class="kpi-value" id="rlLambdaBc">—</span></div>
+        <div class="kpi"><span class="kpi-label">ε prop / drive</span><span class="kpi-value"><span id="rlEpsProp">—</span> / <span id="rlEpsDrive">—</span></span></div>
+        <div class="kpi"><span class="kpi-label">Loss (TD / BC / EWC)</span><span class="kpi-value"><span id="rlLossTd">—</span> / <span id="rlLossBc">—</span> / <span id="rlLossEwc">—</span></span></div>
+        <div class="kpi"><span class="kpi-label">Q mean</span><span class="kpi-value" id="rlQMean">—</span></div>
+      </div>
+
+      <div class="rl-grid">
+        <div class="rl-col">
+          <h3>Reward trend (rolling mean)</h3>
+          <div id="rlRewardChart" class="chart small"></div>
+          <h3>Last shift reward decomposition</h3>
+          <div id="rlRewardDecomp" class="rl-decomp"></div>
+          <h3>Component means (last 200 events)</h3>
+          <div id="rlCompMeans" class="rl-decomp"></div>
+        </div>
+        <div class="rl-col">
+          <h3>Loss components (per step)</h3>
+          <div id="rlLossChart" class="chart small"></div>
+          <h3>Reward histogram (last 100)</h3>
+          <div id="rlHistogram" class="rl-histogram"></div>
+          <h3>Per-car reward (last 500 events)</h3>
+          <table class="data-table" id="rlPerCarTable">
+            <thead><tr><th>Car</th><th>n</th><th>pseudo</th><th>mean</th><th>p25</th><th>p50</th><th>p75</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3>Disagreement (model proposed vs actual / safety overrides)</h3>
+      <table class="data-table" id="rlDisagreeTable">
+        <thead><tr><th>Time</th><th>Car</th><th>Gear</th><th>RPM</th><th>Proposed</th><th>Actual</th><th>Override</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Decisions log -->
+    <section class="card card-wide" id="cardDecisions">
+      <header class="card-h">
+        <h2>Recent decisions</h2>
+        <span class="muted" id="decisionsMeta"></span>
+      </header>
+      <table class="data-table" id="decisionsTable">
+        <thead><tr><th>Time</th><th>Car</th><th>Gear</th><th>RPM</th><th>Action</th><th>Conf</th><th>Mode</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Logs -->
+    <section class="card card-wide" id="cardLogs">
+      <header class="card-h">
+        <h2>Process logs</h2>
+        <div class="log-tabs" id="logTabs">
+          <button class="log-tab active" data-name="telemetry">Telemetry</button>
+          <button class="log-tab" data-name="training">Training</button>
+          <button class="log-tab" data-name="inference">Inference</button>
+        </div>
+      </header>
+      <input type="text" class="log-filter" id="logFilter" placeholder="filter…" />
+      <pre id="logPanel" class="log-pane"></pre>
+    </section>
+  </main>
+
+  <!-- Process menu (popover when clicking a pill) -->
+  <div class="popover" id="pillMenu" hidden>
+    <h3 id="pmTitle">—</h3>
+    <div class="pm-row">
+      <button class="btn" data-action="start">Start</button>
+      <button class="btn" data-action="stop">Stop</button>
+      <button class="btn" data-action="restart">Restart</button>
+    </div>
+    <div class="pm-row">
+      <label>Restart policy</label>
+      <select id="pmPolicy">
+        <option value="manual">Manual</option>
+        <option value="on_crash">On crash</option>
+        <option value="off">Off</option>
+      </select>
+    </div>
+    <div class="pm-row muted" id="pmDetails">—</div>
+  </div>
+
+  <!-- Settings drawer -->
+  <aside class="drawer" id="settingsDrawer" hidden>
+    <header class="drawer-h">
+      <h2>Settings</h2>
+      <button class="btn icon" id="closeSettingsBtn"
+              onclick="document.getElementById('settingsDrawer').hidden=true;document.body.classList.remove('drawer-open');"
+              type="button">×</button>
+    </header>
+    <nav class="settings-tabs" id="settingsTabs">
+      <button class="settings-tab active" data-file="runtime">runtime.json</button>
+      <button class="settings-tab" data-file="keybinds">keybinds.json</button>
+      <button class="settings-tab" data-file="cars">cars.json</button>
+    </nav>
+    <div class="settings-body">
+      <div class="settings-actions">
+        <button class="btn" id="settingsSaveBtn">Save</button>
+        <button class="btn" id="settingsReloadBtn">Reload</button>
+        <span class="muted" id="settingsStatus">—</span>
+      </div>
+      <textarea id="settingsEditor" spellcheck="false"></textarea>
+      <p class="muted small">
+        Edits write to disk atomically. Child processes read config at
+        startup; click <em>Restart</em> on the affected pill to apply.
+      </p>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

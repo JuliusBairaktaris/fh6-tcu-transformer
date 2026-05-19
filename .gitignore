@@ -1,0 +1,35 @@
+# Runtime state (rebuilt by running the processes)
+data/
+checkpoints/
+captures/
+reports/
+logs_infer.txt
+logs_train.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# uv: lock IS committed; venv is not.
+# uv.lock - committed
+# .venv/   - ignored (above)
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local secrets (none expected, but never commit credentials)
+*.env
+.env.local
+
+# Agent handoff notes (local-only).
+CLAUDE.md
+.claude/

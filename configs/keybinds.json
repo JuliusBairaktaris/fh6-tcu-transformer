@@ -1,0 +1,24 @@
+{
+  "_comment": "PS/2 Set 1 make codes used by Win32 SendInput with KEYEVENTF_SCANCODE. Edit `key` values if you've rebound shifting in Forza. The model only emits keys listed here.",
+  "upshift": {
+    "key": "e",
+    "scancode": "0x12",
+    "press_ms_default": 20
+  },
+  "downshift": {
+    "key": "q",
+    "scancode": "0x10",
+    "press_ms_default": 20
+  },
+  "clutch": {
+    "key": "lshift",
+    "scancode": "0x2A",
+    "press_ms_default": 50,
+    "release_ms_default": 80
+  },
+  "_accel_note": "Used by the rev-limit calibration ritual (bot holds clutch+accel for a few seconds; engine pulls to the ECU limiter; telemetry records the verified rev limit). Default W = 0x11.",
+  "accel": {
+    "key": "w",
+    "scancode": "0x11"
+  }
+}

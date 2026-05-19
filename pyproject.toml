@@ -1,0 +1,48 @@
+[project]
+name = "fh6shifter"
+version = "0.1.0"
+description = "Continual-learning shift assistant for Forza Horizon 6 with web dashboard."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Julius Bairaktaris" }]
+
+# Runtime deps. torch + rocm-sdk-* are routed to the AMD-supplied local
+# wheels via [tool.uv.sources] below. Everything else resolves from PyPI.
+dependencies = [
+    "numpy>=1.26",
+    "msgpack>=1.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    # WebSocket implementation for uvicorn. Without this, /ws/status and
+    # /ws/logs/* return 400 with "Unsupported upgrade request". Picking
+    # `websockets` over `uvicorn[standard]` so we don't pull in the rest
+    # of standard's Linux-tilted deps (uvloop etc).
+    "websockets>=12",
+    "psutil>=5.9",
+    "pyarrow>=15.0",
+    "rich>=13.0",
+    # PyTorch (AMD ROCm build, Windows). Pinned to the exact AMD wheel
+    # version. Bumping this requires both refreshing the wheel paths
+    # below and re-running `uv lock`.
+    "torch==2.9.1+rocmsdk20260116",
+    "rocm==7.2.0.dev0",
+    "rocm-sdk-core==7.2.0.dev0",
+    "rocm-sdk-libraries-custom==7.2.0.dev0",
+]
+
+[tool.uv]
+# Don't install the project itself into the venv -- we run modules via
+# `python -m fh6shifter.*`, no install needed.
+package = false
+# Forbid uv from downloading its own Python build. We need the local
+# CPython 3.12 that the AMD ROCm wheel was built against.
+python-preference = "only-system"
+
+# Route torch + rocm to AMD's installer-downloaded wheels. These paths
+# are machine-specific (the standard AMD AI Software install location);
+# document the path move case in docs/UV_MIGRATION.md.
+[tool.uv.sources]
+torch = { path = "C:/Program Files/AMD/AMDInstallManager/DownloadedFiles/torch-2.9.1+rocmsdk20260116-cp312-cp312-win_amd64.whl" }
+rocm = { path = "C:/Program Files/AMD/AMDInstallManager/DownloadedFiles/rocm-7.2.0.dev0.tar.gz" }
+"rocm-sdk-core" = { path = "C:/Program Files/AMD/AMDInstallManager/DownloadedFiles/rocm_sdk_core-7.2.0.dev0-py3-none-win_amd64.whl" }
+"rocm-sdk-libraries-custom" = { path = "C:/Program Files/AMD/AMDInstallManager/DownloadedFiles/rocm_sdk_libraries_custom-7.2.0.dev0-py3-none-win_amd64.whl" }

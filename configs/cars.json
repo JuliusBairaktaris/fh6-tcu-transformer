@@ -1,0 +1,7 @@
+{
+  "_comment": "Per-car configuration keyed by car_ordinal. Entirely optional. gear_count is treated as a USER OVERRIDE for the auto-detected value in data/per_car_state.json (set this only when you know better than the dwell-detector). clutch_mode and name override runtime defaults.",
+  "3852": {
+    "name": "1991 Honda Beat",
+    "clutch_mode": "manual_with_clutch"
+  }
+}
